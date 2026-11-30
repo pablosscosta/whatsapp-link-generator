@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import { DESKTOP_VIEWPORT, MOBILE_VIEWPORT, frameSvg, layout } from './stage.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const ASSETS = join(ROOT, 'docs/assets');
@@ -19,13 +20,14 @@ const APP_URL = `${ORIGIN}/whatsapp-link-generator/`;
 const PHONE = '(11) 90000-0000';
 const MESSAGE = 'Olá! Vi a promoção no status da Ana e quero ser atendido por ela.';
 
-// Just above the two-column breakpoint (56rem), so the phone keeps a fair share of the final video.
-const DESKTOP_VIEWPORT = { width: 960, height: 812 };
-const PHONE_VIEWPORT = { width: 375, height: 812 };
 // The first moments only show the pages loading.
 const TRIM_START_S = 1;
-// --color-bg of the app in dark mode, so the gap between the screens blends in.
-const BACKGROUND = '#0f172a';
+// The label above each screen: the device, then who is using it.
+const LABELS = {
+  desktopLabel: { device: 'Desktop', role: 'Quem divulga' },
+  mobileLabel: { device: 'Celular', role: 'Quem divulga' },
+  address: 'pablosscosta.github.io/whatsapp-link-generator',
+};
 
 await main();
 
@@ -77,7 +79,7 @@ async function record(workDir) {
   };
 
   const desktopPage = await newPage('desktop', DESKTOP_VIEWPORT);
-  const phonePage = await newPage('phone', PHONE_VIEWPORT, { isMobile: true, hasTouch: true });
+  const phonePage = await newPage('phone', MOBILE_VIEWPORT, { isMobile: true, hasTouch: true });
 
   await Promise.all([desktopPage.goto(APP_URL), phonePage.goto(APP_URL)]);
   // The same steps on both screens, at the same time: one layout next to the other.
@@ -87,9 +89,19 @@ async function record(workDir) {
   const videos = { desktop: desktopPage.video(), phone: phonePage.video() };
   // Closing each context first lets Playwright finish writing its video.
   await Promise.all([desktopPage.context().close(), phonePage.context().close()]);
+
+  const frame = join(workDir, 'frame.png');
+  const framePage = await browser.newPage({
+    viewport: { width: layout.width, height: layout.height },
+  });
+  await framePage.setContent(
+    `<body style="margin:0;background:transparent">${frameSvg(LABELS)}</body>`,
+  );
+  await framePage.screenshot({ path: frame, omitBackground: true });
   await browser.close();
   return {
     durationS,
+    frame,
     desktop: await videos.desktop.path(),
     phone: await videos.phone.path(),
   };
@@ -141,10 +153,24 @@ function encode(raw) {
 
   toMp4([...timing, '-i', raw.desktop], 'fps=30', asset('demo-desktop.mp4'));
   toMp4([...timing, '-i', raw.phone], 'fps=30', asset('demo-celular.mp4'));
-  // Both screens with a gap between them, in the same height.
+  // The stage (see stage.mjs): background, each screen in its hole, then the frame on top, so it is
+  // clear which screen is the computer and which is the phone.
+  const { desktop, mobile } = layout;
   toMp4(
-    ['-i', asset('demo-desktop.mp4'), '-i', asset('demo-celular.mp4')],
-    `[0:v]pad=iw+24:ih:0:0:color=${BACKGROUND}[desktop];[desktop][1:v]hstack=inputs=2`,
+    [
+      '-f',
+      'lavfi',
+      '-i',
+      `color=c=${layout.background}:s=${layout.width}x${layout.height}:r=30`,
+      '-i',
+      asset('demo-desktop.mp4'),
+      '-i',
+      asset('demo-celular.mp4'),
+      '-i',
+      raw.frame,
+    ],
+    `[0][1]overlay=${desktop.x}:${desktop.y}:shortest=1[a];` +
+      `[a][2]overlay=${mobile.x}:${mobile.y}[b];[b][3]overlay=0:0`,
     asset('demo.mp4'),
   );
   for (const view of ['demo-desktop', 'demo-celular', 'demo']) {
@@ -156,7 +182,7 @@ function encode(raw) {
     '-i',
     asset('demo.mp4'),
     '-filter_complex',
-    'fps=8,scale=900:-1:flags=lanczos,split[a][b];' +
+    'fps=8,scale=1000:-1:flags=lanczos,split[a][b];' +
       '[a]palettegen=max_colors=128:stats_mode=diff[palette];' +
       '[b][palette]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle',
     '-loop',

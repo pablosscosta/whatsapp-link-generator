@@ -14,6 +14,13 @@ Nas duas: digita o número e a mensagem, gera o link, mostra o resumo e o QR cod
 a confirmação "Copiado!". O botão "Compartilhar" não aparece, porque o Chromium da gravação não tem a
 Web Share API, e o app esconde o botão onde ela não existe.
 
+## Como as duas telas ficam distintas
+
+As gravações são montadas num palco (`stage.mjs`): fundo claro que contrasta com o tema escuro do app,
+uma janela de navegador em volta do desktop, um aparelho em volta do celular e um rótulo acima de cada
+tela. O layout fica só nesse arquivo: dele saem a moldura (um SVG com "buracos" transparentes onde as
+telas aparecem) e as posições que o `ffmpeg` usa para encaixar cada gravação.
+
 ## Como funciona
 
 - O script sobe o Vite na porta 5190, para não brigar com um `npm run dev` que já esteja rodando.
@@ -34,11 +41,11 @@ npm run record
 
 Saída em `docs/assets/`:
 
-| Arquivo                                | Uso                                                         |
-| -------------------------------------- | ----------------------------------------------------------- |
-| `demo.mp4`, `demo.jpg`                 | as duas telas lado a lado (1358×812), para embutir em sites |
-| `demo-desktop.mp4`, `demo-desktop.jpg` | vídeo e poster da tela do desktop                           |
-| `demo-celular.mp4`, `demo-celular.jpg` | vídeo e poster da tela do celular                           |
-| `demo.gif`                             | as duas telas lado a lado, para o README                    |
+| Arquivo                                | Uso                                                          |
+| -------------------------------------- | ------------------------------------------------------------ |
+| `demo.mp4`, `demo.jpg`                 | o palco com as duas telas (1552×1028), para embutir em sites |
+| `demo-desktop.mp4`, `demo-desktop.jpg` | vídeo e poster da tela do desktop                            |
+| `demo-celular.mp4`, `demo-celular.jpg` | vídeo e poster da tela do celular                            |
+| `demo.gif`                             | o palco em tamanho menor, para o README                      |
 
 O Playwright fica só aqui, com `package.json` próprio: não entra nas dependências do app nem no CI.
