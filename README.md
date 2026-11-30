@@ -116,10 +116,14 @@ O CI roda lint, verificação de formatação, testes e build em todo PR.
 - **Equipe:** loja com vários atendentes, um link por atendente e painel do gerente.
 - Recuperação de senha por e-mail, personalização do QR code e cliques por origem.
 
+## Licença
+
+[MIT](LICENSE).
+
 ## Autor
 
 **Pablo Costa**
 
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-pablosilva013-0A66C2)](https://www.linkedin.com/in/pablosilva013)
 [![GitHub](https://img.shields.io/badge/GitHub-pablosscosta-181717?logo=github&logoColor=white)](https://github.com/pablosscosta)
-[![Portfólio](https://img.shields.io/badge/Portf%C3%B3lio-portfolio--pablosscosta-0f766e)](https://portfolio-pablosscosta.netlify.app/)
+[![Portfólio](https://img.shields.io/badge/Portf%C3%B3lio-acessar-0F766E?logo=netlify&logoColor=white)](https://portfolio-pablosscosta.netlify.app/)
