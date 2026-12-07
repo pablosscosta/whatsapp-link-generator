@@ -5,6 +5,8 @@ import { App } from './App';
 
 const EXPECTED_LINK =
   'https://wa.me/5511900000000?text=Ol%C3%A1!%20Quero%20ser%20atendido%20pela%20Ana.';
+const INVITE = 'Fale comigo:';
+const EXPECTED_SHARE_TEXT = `${INVITE}\n\n${EXPECTED_LINK}`;
 
 async function generateLink(
   phone: string,
@@ -162,12 +164,34 @@ describe('App', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('O número deve ter DDD + 8 ou 9 dígitos.');
   });
 
-  it('copies the link to the clipboard', async () => {
+  it('copies the invite with the link', async () => {
+    const user = await generateLink('(11) 90000-0000');
+
+    await user.type(screen.getByLabelText('Texto do convite'), INVITE);
+    await user.click(screen.getByRole('button', { name: 'Copiar convite' }));
+
+    expect(screen.getByRole('button', { name: 'Copiado!' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Convite copiado!');
+    await expect(navigator.clipboard.readText()).resolves.toBe(EXPECTED_SHARE_TEXT);
+  });
+
+  it('stops confirming the copy once the invite is edited', async () => {
+    const user = await generateLink('(11) 90000-0000');
+    const invite = screen.getByLabelText('Texto do convite');
+    await user.type(invite, INVITE);
+    await user.click(screen.getByRole('button', { name: 'Copiar convite' }));
+
+    await user.type(invite, '!');
+
+    expect(screen.getByRole('button', { name: 'Copiar convite' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('copies only the link when there is no invite', async () => {
     const user = await generateLink('(11) 90000-0000');
 
     await user.click(screen.getByRole('button', { name: 'Copiar link' }));
 
-    expect(screen.getByRole('button', { name: 'Copiado!' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Link copiado!');
     await expect(navigator.clipboard.readText()).resolves.toBe(EXPECTED_LINK);
   });
@@ -181,6 +205,9 @@ describe('App', () => {
     });
     await generateLink('(11) 90000-0000', 'Oi', user);
     await user.click(screen.getByRole('button', { name: 'Copiar link' }));
+    // Waiting for the confirmation lets React run the effect that starts the 2-second timer,
+    // so the clock is only advanced after the timer exists.
+    await screen.findByRole('button', { name: 'Copiado!' });
 
     act(() => {
       vi.advanceTimersByTime(2000);
@@ -221,10 +248,13 @@ describe('App', () => {
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    await user.click(screen.getByRole('button', { name: 'Copiar link' }));
+    await user.type(screen.getByLabelText('Texto do convite'), INVITE);
+    await user.click(screen.getByRole('button', { name: 'Copiar convite' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível copiar');
-    expect(screen.getByRole('textbox', { name: 'Link gerado' })).toHaveValue(EXPECTED_LINK);
+    expect(screen.getByRole('textbox', { name: 'Texto para copiar' })).toHaveValue(
+      EXPECTED_SHARE_TEXT,
+    );
   });
 
   it('says the chat opens empty when there is no message', async () => {
@@ -270,27 +300,29 @@ describe('App', () => {
     );
   });
 
-  it('shares the QR code image with the link when the device supports it', async () => {
+  it('shares the QR code image with the invite and the link when the device supports it', async () => {
     const share = mockWebShare({ canShareFiles: true });
     const user = await generateLink('(11) 90000-0000');
     await screen.findByRole('img', { name: 'QR code do link' });
 
+    await user.type(screen.getByLabelText('Texto do convite'), INVITE);
     await user.click(screen.getByRole('button', { name: 'Compartilhar' }));
 
     expect(share).toHaveBeenCalledWith({
       files: [expect.objectContaining({ name: 'qrcode-whatsapp.png', type: 'image/png' })],
-      text: EXPECTED_LINK,
+      text: EXPECTED_SHARE_TEXT,
     });
   });
 
-  it('shares only the link when the device cannot share images', async () => {
+  it('shares only the text when the device cannot share images', async () => {
     const share = mockWebShare({ canShareFiles: false });
     const user = await generateLink('(11) 90000-0000');
     await screen.findByRole('img', { name: 'QR code do link' });
 
+    await user.type(screen.getByLabelText('Texto do convite'), INVITE);
     await user.click(screen.getByRole('button', { name: 'Compartilhar' }));
 
-    expect(share).toHaveBeenCalledWith({ url: EXPECTED_LINK });
+    expect(share).toHaveBeenCalledWith({ text: EXPECTED_SHARE_TEXT });
   });
 
   it('hides the share button when the browser cannot share', async () => {
@@ -317,7 +349,48 @@ describe('App', () => {
 
     await user.click(screen.getByRole('button', { name: 'Compartilhar' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível compartilhar');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Não foi possível compartilhar. Copie o link ou baixe o QR code.',
+    );
+  });
+
+  it('starts with an empty invite that shows an example', async () => {
+    await generateLink('(11) 90000-0000');
+
+    const invite = screen.getByLabelText('Texto do convite');
+    expect(invite).toHaveValue('');
+    expect(invite).toHaveAttribute(
+      'placeholder',
+      'Ex.: Clique no link abaixo e fale comigo pelo WhatsApp.',
+    );
+  });
+
+  it('shares only the link when there is no invite', async () => {
+    const share = mockWebShare({ canShareFiles: false });
+    const user = await generateLink('(11) 90000-0000');
+
+    await user.click(screen.getByRole('button', { name: 'Compartilhar' }));
+
+    expect(share).toHaveBeenCalledWith({ text: EXPECTED_LINK });
+  });
+
+  it('goes back to copying only the link when the invite is erased', async () => {
+    const user = await generateLink('(11) 90000-0000');
+    const invite = screen.getByLabelText('Texto do convite');
+
+    await user.type(invite, INVITE);
+    await user.clear(invite);
+    await user.click(screen.getByRole('button', { name: 'Copiar link' }));
+
+    await expect(navigator.clipboard.readText()).resolves.toBe(EXPECTED_LINK);
+  });
+
+  it('keeps the result while the invite is edited', async () => {
+    const user = await generateLink('(11) 90000-0000');
+
+    await user.type(screen.getByLabelText('Texto do convite'), '!');
+
+    expect(screen.getByRole('heading', { name: 'Seu link está pronto' })).toBeInTheDocument();
   });
 
   it('credits the author and links to the source code', () => {
