@@ -50,6 +50,10 @@ Não antecipar as etapas 2 e 3 no código do MVP (nada de camada de API "para de
 - Número de telefone: formato brasileiro, normalizado para só dígitos com DDI 55.
 - Privacidade: nenhum analytics, cookie ou envio de dados para terceiros no MVP.
 - Demo, testes e screenshots só com dados fictícios (números do tipo `11 90000-0000`).
+- As tags Open Graph do `index.html` usam o endereço absoluto do site: se o repositório ou o domínio
+  mudar, atualize `og:url`, `og:image` e o teste `src/shareCard.test.ts`.
+- `npm run dev:https` expõe o servidor na rede local (certificado autoassinado), para testar o
+  Compartilhar no celular. Só em rede confiável.
 
 ## Hospedagem
 
