@@ -5,7 +5,7 @@ especializa (equipes, lojas) quando surgir uma demanda real, e não por suposiç
 
 ## Lote 1: convite, prévia do gerador e máscara do número
 
-Sem backend. Branch `feat/share-invite-og-phone-mask`.
+Sem backend. **Concluído** em 2026-12-07 ([PR #6](https://github.com/pablosscosta/whatsapp-link-generator/pull/6)).
 
 - [x] **Texto de convite ao compartilhar:** o link vai acompanhado de um texto que explica o que ele
       faz, para quem recebe confiar antes de tocar.
@@ -22,8 +22,7 @@ Sem backend. Branch `feat/share-invite-og-phone-mask`.
 3. Um único botão de copiar envia o mesmo texto do Compartilhar; o rótulo diz o que vai ser copiado
    ("Copiar convite" ou "Copiar link").
 4. Colar o endereço do gerador no WhatsApp mostra um cartão com título, descrição e imagem próprios
-   (conferido depois do deploy). **Pendente:** as tags e a imagem estão testadas; falta conferir no
-   WhatsApp depois do merge.
+   (conferido no WhatsApp em 2026-12-07, depois do deploy).
 5. O número ganha formatação enquanto a pessoa digita ou cola, sem o cursor pular para o fim ao
    editar no meio, e as mensagens de validação continuam as mesmas.
 6. Nada é enviado a terceiros e nenhuma dependência de produção é adicionada.
