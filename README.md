@@ -112,8 +112,10 @@ O CI roda lint, verificação de formatação, testes e build em todo PR.
 
 ## Próximos passos
 
-- **Contas:** links curtos editáveis (`/r/<slug>`) e contagem de cliques, com Django + DRF.
-- **Equipe:** loja com vários atendentes, um link por atendente e painel do gerente.
+- **Contas:** links curtos editáveis (`/r/<slug>`) com prévia própria no WhatsApp (título,
+  descrição e imagem por link) e contagem de cliques, com Django + DRF.
+- **Equipe:** quando houver demanda de uma equipe real: nome de quem atende sugerindo a mensagem,
+  cartaz para imprimir com o QR code, um link por atendente e painel do gerente.
 - Recuperação de senha por e-mail, personalização do QR code e cliques por origem.
 
 ## Licença

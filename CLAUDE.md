@@ -8,6 +8,10 @@ que vem pela divulgação de um atendente precisa chegar identificado ("quero se
 Projeto de portfólio: destaque para um produto que começa simples e evolui só quando há necessidade
 real (ADR 0001).
 
+Estratégia: uma base versátil, que qualquer pessoa usa sozinha e sem compromisso. Não especializar
+para loja ou equipe (textos, campos, fluxos) sem uma demanda real; o caso da loja é a origem, não o
+público. Lotes, critérios de aceite e pendências ficam em `docs/ROADMAP.md`.
+
 Na interface, o título é **"Gerador de link para WhatsApp"**: o "para" deixa claro que é uma ferramenta
 compatível, não um produto da Meta. Não usar o logo do WhatsApp.
 
@@ -16,7 +20,8 @@ compatível, não um produto da Meta. Não usar o logo do WhatsApp.
 1. **MVP (atual):** site estático, sem backend. Número + mensagem → link `wa.me` + QR code (PNG/SVG).
    Nada é salvo.
 2. **Contas:** Django + DRF, links curtos editáveis (`/r/<slug>`) e contagem de cliques.
-3. **Equipe:** loja com vários atendentes, um link por atendente e painel do gerente.
+3. **Equipe:** loja com vários atendentes, um link por atendente e painel do gerente. Só com demanda
+   real (ver `docs/ROADMAP.md`).
 
 Não antecipar as etapas 2 e 3 no código do MVP (nada de camada de API "para depois").
 
