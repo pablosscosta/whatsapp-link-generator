@@ -1,10 +1,11 @@
 {
   "name": "whatsapp-link-generator-demo",
   "private": true,
-  "description": "Records the demo video of the app with fictional data (dev-only tool).",
+  "description": "Records the demo video and renders the share card of the app (dev-only tools).",
   "type": "module",
   "scripts": {
-    "record": "node record.mjs"
+    "record": "node record.mjs",
+    "og-image": "node og-image.mjs"
   },
   "devDependencies": {
     "playwright": "1.60.0"

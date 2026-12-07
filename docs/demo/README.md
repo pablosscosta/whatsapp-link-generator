@@ -48,4 +48,22 @@ Saída em `docs/assets/`:
 | `demo-celular.mp4`, `demo-celular.jpg` | vídeo e poster da tela do celular                            |
 | `demo.gif`                             | o palco em tamanho menor, para o README                      |
 
+## Imagem de prévia (Open Graph)
+
+`og-image.mjs` gera `public/og-image.png` (1200×630): o cartão que o WhatsApp e as redes sociais
+mostram quando alguém compartilha o endereço do gerador. O cartão é um HTML com as cores do tema
+escuro do app, capturado pelo Playwright, e traz um QR code que abre o próprio gerador. Sem o logo do
+WhatsApp, de propósito.
+
+O QR code do cartão vem do pacote `qrcode` do app: o script o encontra no `node_modules` da raiz, por
+isso as dependências do app precisam estar instaladas (`npm install` na raiz), como no vídeo.
+
+```bash
+cd docs/demo
+npm run og-image
+```
+
+As tags que apontam para a imagem ficam no `index.html`. Ao mudar a imagem, o WhatsApp pode continuar
+mostrando a antiga por um tempo, porque guarda a prévia em cache.
+
 O Playwright fica só aqui, com `package.json` próprio: não entra nas dependências do app nem no CI.
