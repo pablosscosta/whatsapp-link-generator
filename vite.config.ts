@@ -1,11 +1,14 @@
 /// <reference types="vitest/config" />
+import basicSsl from '@vitejs/plugin-basic-ssl';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   // GitHub Pages serves the site under /<repository-name>/.
   base: '/whatsapp-link-generator/',
-  plugins: [react()],
+  // `npm run dev:https` only: phones on the local network need HTTPS to enable sharing and the
+  // clipboard, which browsers restrict to secure contexts. Uses a self-signed certificate.
+  plugins: mode === 'https' ? [react(), basicSsl()] : [react()],
   test: {
     environment: 'jsdom',
     globals: true,
@@ -18,4 +21,4 @@ export default defineConfig({
       thresholds: { lines: 70, functions: 70, branches: 70, statements: 70 },
     },
   },
-});
+}));
