@@ -289,6 +289,10 @@ textarea:focus-visible {
   margin-top: 1.25rem;
 }
 
+.invite {
+  margin: 1.25rem 0 0;
+}
+
 .button-wide {
   grid-column: 1 / -1;
 }

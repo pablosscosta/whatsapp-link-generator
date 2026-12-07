@@ -1,13 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useClipboard } from '../hooks/useClipboard';
 import type { QrCodeState } from '../hooks/useQrCode';
 import { useShare } from '../hooks/useShare';
 import { QR_FILE_NAME } from '../lib/qrCode';
-import { getShareData } from '../lib/share';
+import { buildShareText, getShareData, INVITE_MAX_LENGTH } from '../lib/share';
 import type { WhatsAppLink } from '../lib/whatsappLink';
-
-type CopyStatus = 'idle' | 'copied' | 'failed';
-
-const COPIED_FEEDBACK_MS = 2000;
 
 type ResultActionsProps = {
   link: WhatsAppLink;
@@ -15,43 +12,53 @@ type ResultActionsProps = {
 };
 
 export function ResultActions({ link, qrCode }: ResultActionsProps) {
-  const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle');
+  const [invite, setInvite] = useState('');
+  const { copy, copiedText, failed: copyFailed } = useClipboard();
   const { share, failed: shareFailed } = useShare();
+
+  // Copy and share send the same text, so the invite field is the single source of truth.
+  const shareText = buildShareText(invite, link.url);
+  const hasInvite = invite.trim() !== '';
+  const copyTarget = hasInvite ? 'convite' : 'link';
+  // Editing the invite after copying makes the confirmation stale, so it goes away.
+  const copied = copiedText === shareText;
   const shareData = getShareData(
-    link.url,
+    shareText,
     qrCode.status === 'ready' ? qrCode.images.pngFile : null,
   );
 
-  // "Copiado!" replaces the button label for a moment, then the button resets.
-  useEffect(() => {
-    if (copyStatus !== 'copied') return;
-    const timer = setTimeout(() => {
-      setCopyStatus('idle');
-    }, COPIED_FEEDBACK_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [copyStatus]);
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(link.url);
-      setCopyStatus('copied');
-    } catch (error) {
-      console.error('Failed to copy link', error);
-      setCopyStatus('failed');
-    }
-  }
-
   return (
     <>
+      <div className="field invite">
+        <label htmlFor="invite">Texto do convite</label>
+        <textarea
+          id="invite"
+          rows={3}
+          maxLength={INVITE_MAX_LENGTH}
+          placeholder="Ex.: Clique no link abaixo e fale comigo pelo WhatsApp."
+          value={invite}
+          aria-describedby="invite-hint invite-count"
+          onChange={(event) => {
+            setInvite(event.target.value);
+          }}
+        />
+        <div className="field-hints">
+          <p id="invite-hint" className="hint">
+            Opcional. Um texto curto antes do link, para quem recebe saber o que ele faz.
+          </p>
+          <p id="invite-count" className="hint counter">
+            {invite.length}/{INVITE_MAX_LENGTH} <span className="visually-hidden">caracteres</span>
+          </p>
+        </div>
+      </div>
+
       <div className="actions">
         <button
           type="button"
           className={shareData ? 'button button-primary' : 'button button-primary button-wide'}
-          onClick={() => void copyLink()}
+          onClick={() => void copy(shareText)}
         >
-          {copyStatus === 'copied' ? 'Copiado!' : 'Copiar link'}
+          {copied ? 'Copiado!' : `Copiar ${copyTarget}`}
         </button>
         {shareData && (
           <button type="button" className="button" onClick={() => void share(shareData)}>
@@ -74,23 +81,23 @@ export function ResultActions({ link, qrCode }: ResultActionsProps) {
       </div>
 
       <p className="visually-hidden" role="status">
-        {copyStatus === 'copied' ? 'Link copiado!' : ''}
+        {copied ? (hasInvite ? 'Convite copiado!' : 'Link copiado!') : ''}
       </p>
       {shareFailed && (
         <p className="error" role="alert">
-          Não foi possível compartilhar. Copie o link ou baixe o QR code.
+          Não foi possível compartilhar. Copie o {copyTarget} ou baixe o QR code.
         </p>
       )}
-      {copyStatus === 'failed' && (
+      {copyFailed && (
         <div className="copy-fallback">
           <p className="error" role="alert">
-            Não foi possível copiar automaticamente. Copie o link abaixo.
+            Não foi possível copiar automaticamente. Copie o texto abaixo.
           </p>
-          <input
-            type="text"
+          <textarea
             readOnly
-            value={link.url}
-            aria-label="Link gerado"
+            rows={hasInvite ? 4 : 2}
+            value={shareText}
+            aria-label="Texto para copiar"
             onFocus={(event) => {
               event.target.select();
             }}

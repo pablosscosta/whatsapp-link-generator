@@ -1,10 +1,12 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import QRCode from 'qrcode';
 import { App } from './App';
 
 const EXPECTED_LINK =
   'https://wa.me/5511900000000?text=Ol%C3%A1!%20Quero%20ser%20atendido%20pela%20Ana.';
+const INVITE = 'Fale comigo:';
+const EXPECTED_SHARE_TEXT = `${INVITE}\n\n${EXPECTED_LINK}`;
 
 async function generateLink(
   phone: string,
@@ -91,12 +93,105 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { name: 'Seu link está pronto' })).not.toBeInTheDocument();
   });
 
-  it('copies the link to the clipboard', async () => {
+  it('formats the number while it is typed', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const phone = screen.getByLabelText('Número do WhatsApp');
+
+    await user.type(phone, '11900000000');
+
+    expect(phone).toHaveValue('(11) 90000-0000');
+  });
+
+  it('formats a pasted number with the country code', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const phone = screen.getByLabelText('Número do WhatsApp');
+
+    await user.click(phone);
+    await user.paste('+5511900000000');
+
+    expect(phone).toHaveValue('+55 (11) 90000-0000');
+  });
+
+  // user-event keeps its own caret, so these tests edit the input directly: set the raw value and
+  // the caret the browser would have, then fire the input event React listens to.
+  function editPhone(raw: string, caret: number, inputType = 'insertText') {
+    const phone = screen.getByLabelText<HTMLInputElement>('Número do WhatsApp');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(phone, raw);
+    phone.setSelectionRange(caret, caret);
+    fireEvent.input(phone, { inputType });
+    return phone;
+  }
+
+  it('keeps the caret after a digit typed in the middle', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('Número do WhatsApp'), '113000000');
+
+    // "9" typed after "(11) 3" in "(11) 3000-000".
+    const phone = editPhone('(11) 39000-000', 7);
+
+    expect(phone).toHaveValue('(11) 3900-0000');
+    expect(phone.selectionStart).toBe(7);
+  });
+
+  it('deletes the next digit when Delete is pressed before a separator', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('Número do WhatsApp'), '1190000000');
+
+    // Delete with the caret right before "-" in "(11) 9000-0000" removed only the "-".
+    const phone = editPhone('(11) 90000000', 9, 'deleteContentForward');
+
+    expect(phone).toHaveValue('(11) 9000-000');
+    expect(phone.selectionStart).toBe(9);
+  });
+
+  it('keeps an extra digit visible instead of taking it as a country code', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const phone = screen.getByLabelText('Número do WhatsApp');
+
+    await user.type(phone, '119000000001');
+
+    expect(phone).toHaveValue('(11) 90000-00001');
+  });
+
+  it('points out an extra digit when the link is generated', async () => {
+    await generateLink('119000000001');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('O número deve ter DDD + 8 ou 9 dígitos.');
+  });
+
+  it('copies the invite with the link', async () => {
+    const user = await generateLink('(11) 90000-0000');
+
+    await user.type(screen.getByLabelText('Texto do convite'), INVITE);
+    await user.click(screen.getByRole('button', { name: 'Copiar convite' }));
+
+    expect(screen.getByRole('button', { name: 'Copiado!' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Convite copiado!');
+    await expect(navigator.clipboard.readText()).resolves.toBe(EXPECTED_SHARE_TEXT);
+  });
+
+  it('stops confirming the copy once the invite is edited', async () => {
+    const user = await generateLink('(11) 90000-0000');
+    const invite = screen.getByLabelText('Texto do convite');
+    await user.type(invite, INVITE);
+    await user.click(screen.getByRole('button', { name: 'Copiar convite' }));
+
+    await user.type(invite, '!');
+
+    expect(screen.getByRole('button', { name: 'Copiar convite' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('copies only the link when there is no invite', async () => {
     const user = await generateLink('(11) 90000-0000');
 
     await user.click(screen.getByRole('button', { name: 'Copiar link' }));
 
-    expect(screen.getByRole('button', { name: 'Copiado!' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Link copiado!');
     await expect(navigator.clipboard.readText()).resolves.toBe(EXPECTED_LINK);
   });
@@ -110,6 +205,9 @@ describe('App', () => {
     });
     await generateLink('(11) 90000-0000', 'Oi', user);
     await user.click(screen.getByRole('button', { name: 'Copiar link' }));
+    // Waiting for the confirmation lets React run the effect that starts the 2-second timer,
+    // so the clock is only advanced after the timer exists.
+    await screen.findByRole('button', { name: 'Copiado!' });
 
     act(() => {
       vi.advanceTimersByTime(2000);
@@ -150,10 +248,13 @@ describe('App', () => {
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    await user.click(screen.getByRole('button', { name: 'Copiar link' }));
+    await user.type(screen.getByLabelText('Texto do convite'), INVITE);
+    await user.click(screen.getByRole('button', { name: 'Copiar convite' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível copiar');
-    expect(screen.getByRole('textbox', { name: 'Link gerado' })).toHaveValue(EXPECTED_LINK);
+    expect(screen.getByRole('textbox', { name: 'Texto para copiar' })).toHaveValue(
+      EXPECTED_SHARE_TEXT,
+    );
   });
 
   it('says the chat opens empty when there is no message', async () => {
@@ -199,27 +300,29 @@ describe('App', () => {
     );
   });
 
-  it('shares the QR code image with the link when the device supports it', async () => {
+  it('shares the QR code image with the invite and the link when the device supports it', async () => {
     const share = mockWebShare({ canShareFiles: true });
     const user = await generateLink('(11) 90000-0000');
     await screen.findByRole('img', { name: 'QR code do link' });
 
+    await user.type(screen.getByLabelText('Texto do convite'), INVITE);
     await user.click(screen.getByRole('button', { name: 'Compartilhar' }));
 
     expect(share).toHaveBeenCalledWith({
       files: [expect.objectContaining({ name: 'qrcode-whatsapp.png', type: 'image/png' })],
-      text: EXPECTED_LINK,
+      text: EXPECTED_SHARE_TEXT,
     });
   });
 
-  it('shares only the link when the device cannot share images', async () => {
+  it('shares only the text when the device cannot share images', async () => {
     const share = mockWebShare({ canShareFiles: false });
     const user = await generateLink('(11) 90000-0000');
     await screen.findByRole('img', { name: 'QR code do link' });
 
+    await user.type(screen.getByLabelText('Texto do convite'), INVITE);
     await user.click(screen.getByRole('button', { name: 'Compartilhar' }));
 
-    expect(share).toHaveBeenCalledWith({ url: EXPECTED_LINK });
+    expect(share).toHaveBeenCalledWith({ text: EXPECTED_SHARE_TEXT });
   });
 
   it('hides the share button when the browser cannot share', async () => {
@@ -246,7 +349,48 @@ describe('App', () => {
 
     await user.click(screen.getByRole('button', { name: 'Compartilhar' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível compartilhar');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Não foi possível compartilhar. Copie o link ou baixe o QR code.',
+    );
+  });
+
+  it('starts with an empty invite that shows an example', async () => {
+    await generateLink('(11) 90000-0000');
+
+    const invite = screen.getByLabelText('Texto do convite');
+    expect(invite).toHaveValue('');
+    expect(invite).toHaveAttribute(
+      'placeholder',
+      'Ex.: Clique no link abaixo e fale comigo pelo WhatsApp.',
+    );
+  });
+
+  it('shares only the link when there is no invite', async () => {
+    const share = mockWebShare({ canShareFiles: false });
+    const user = await generateLink('(11) 90000-0000');
+
+    await user.click(screen.getByRole('button', { name: 'Compartilhar' }));
+
+    expect(share).toHaveBeenCalledWith({ text: EXPECTED_LINK });
+  });
+
+  it('goes back to copying only the link when the invite is erased', async () => {
+    const user = await generateLink('(11) 90000-0000');
+    const invite = screen.getByLabelText('Texto do convite');
+
+    await user.type(invite, INVITE);
+    await user.clear(invite);
+    await user.click(screen.getByRole('button', { name: 'Copiar link' }));
+
+    await expect(navigator.clipboard.readText()).resolves.toBe(EXPECTED_LINK);
+  });
+
+  it('keeps the result while the invite is edited', async () => {
+    const user = await generateLink('(11) 90000-0000');
+
+    await user.type(screen.getByLabelText('Texto do convite'), '!');
+
+    expect(screen.getByRole('heading', { name: 'Seu link está pronto' })).toBeInTheDocument();
   });
 
   it('credits the author and links to the source code', () => {
