@@ -1,5 +1,12 @@
-import { useState, type SubmitEvent } from 'react';
-import { normalizeBrazilianPhone, type PhoneError } from '../lib/phone';
+import { useState, type ChangeEvent, type SubmitEvent } from 'react';
+import {
+  caretAfterDigits,
+  countDigits,
+  maskPhoneInput,
+  normalizeBrazilianPhone,
+  removeDigitAfter,
+  type PhoneError,
+} from '../lib/phone';
 import { createWhatsAppLink, type WhatsAppLink } from '../lib/whatsappLink';
 
 export const MESSAGE_MAX_LENGTH = 500;
@@ -32,6 +39,29 @@ export function LinkForm({ onGenerate, onEdit }: LinkFormProps) {
     onGenerate(createWhatsAppLink(result.value, message));
   }
 
+  function handlePhoneChange(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.target;
+    const caret = input.selectionStart ?? input.value.length;
+    let typed = input.value;
+    // Delete on a separator removes no digit, and the mask would put the separator back:
+    // remove the next digit instead, as the user meant.
+    const deletedForward =
+      event.nativeEvent instanceof InputEvent &&
+      event.nativeEvent.inputType === 'deleteContentForward';
+    if (deletedForward && countDigits(typed) === countDigits(phone)) {
+      typed = removeDigitAfter(typed, caret);
+    }
+    const digitsBeforeCaret = countDigits(typed.slice(0, caret));
+    const masked = maskPhoneInput(typed);
+    // Writing the masked value to the input before React does keeps the caret where the user
+    // was typing; React then finds the same value and leaves the input alone.
+    input.value = masked;
+    const nextCaret = caretAfterDigits(masked, digitsBeforeCaret);
+    input.setSelectionRange(nextCaret, nextCaret);
+    setPhone(masked);
+    onEdit();
+  }
+
   return (
     <form className="card form" onSubmit={handleSubmit} noValidate>
       <div className="field">
@@ -45,10 +75,7 @@ export function LinkForm({ onGenerate, onEdit }: LinkFormProps) {
           value={phone}
           aria-invalid={phoneError !== null}
           aria-describedby={phoneError ? 'phone-error' : 'phone-hint'}
-          onChange={(event) => {
-            setPhone(event.target.value);
-            onEdit();
-          }}
+          onChange={handlePhoneChange}
         />
         {phoneError ? (
           <p id="phone-error" className="error" role="alert">

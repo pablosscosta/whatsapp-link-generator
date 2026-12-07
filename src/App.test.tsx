@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import QRCode from 'qrcode';
 import { App } from './App';
@@ -89,6 +89,77 @@ describe('App', () => {
     await user.type(screen.getByLabelText('Mensagem pronta'), ' Obrigado!');
 
     expect(screen.queryByRole('heading', { name: 'Seu link está pronto' })).not.toBeInTheDocument();
+  });
+
+  it('formats the number while it is typed', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const phone = screen.getByLabelText('Número do WhatsApp');
+
+    await user.type(phone, '11900000000');
+
+    expect(phone).toHaveValue('(11) 90000-0000');
+  });
+
+  it('formats a pasted number with the country code', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const phone = screen.getByLabelText('Número do WhatsApp');
+
+    await user.click(phone);
+    await user.paste('+5511900000000');
+
+    expect(phone).toHaveValue('+55 (11) 90000-0000');
+  });
+
+  // user-event keeps its own caret, so these tests edit the input directly: set the raw value and
+  // the caret the browser would have, then fire the input event React listens to.
+  function editPhone(raw: string, caret: number, inputType = 'insertText') {
+    const phone = screen.getByLabelText<HTMLInputElement>('Número do WhatsApp');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(phone, raw);
+    phone.setSelectionRange(caret, caret);
+    fireEvent.input(phone, { inputType });
+    return phone;
+  }
+
+  it('keeps the caret after a digit typed in the middle', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('Número do WhatsApp'), '113000000');
+
+    // "9" typed after "(11) 3" in "(11) 3000-000".
+    const phone = editPhone('(11) 39000-000', 7);
+
+    expect(phone).toHaveValue('(11) 3900-0000');
+    expect(phone.selectionStart).toBe(7);
+  });
+
+  it('deletes the next digit when Delete is pressed before a separator', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('Número do WhatsApp'), '1190000000');
+
+    // Delete with the caret right before "-" in "(11) 9000-0000" removed only the "-".
+    const phone = editPhone('(11) 90000000', 9, 'deleteContentForward');
+
+    expect(phone).toHaveValue('(11) 9000-000');
+    expect(phone.selectionStart).toBe(9);
+  });
+
+  it('keeps an extra digit visible instead of taking it as a country code', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const phone = screen.getByLabelText('Número do WhatsApp');
+
+    await user.type(phone, '119000000001');
+
+    expect(phone).toHaveValue('(11) 90000-00001');
+  });
+
+  it('points out an extra digit when the link is generated', async () => {
+    await generateLink('119000000001');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('O número deve ter DDD + 8 ou 9 dígitos.');
   });
 
   it('copies the link to the clipboard', async () => {
